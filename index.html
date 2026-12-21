@@ -174,6 +174,10 @@ dialog::backdrop { background: rgba(0,0,0,.4); }
 .dt { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 8px; }
 .dt input { min-width: 0; -webkit-appearance: none; appearance: none; }
 .dt input::-webkit-date-and-time-value { text-align: center; }
+.custom-range { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; margin: 14px 0 4px; }
+.custom-range input { min-width: 0; -webkit-appearance: none; appearance: none; }
+.custom-range input::-webkit-date-and-time-value { text-align: center; }
+.custom-range span { color: var(--muted); }
 .break-item { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-top: 8px; }
 .hint { color: var(--accent); font-size: 13px; margin-top: 6px; }
 input.auto, input.moved { border-color: var(--accent); }
@@ -282,8 +286,14 @@ input.invalid { border-color: var(--danger); outline: 2px solid var(--danger); o
     <div class="seg" role="group" aria-label="統計範圍" data-i18n-attr="aria-label:statsRange">
       <button data-range="week" aria-pressed="true" data-i18n="week">週</button>
       <button data-range="month" aria-pressed="false" data-i18n="month">月</button>
+      <button data-range="custom" aria-pressed="false" data-i18n="custom">自訂</button>
     </div>
-    <div class="period-nav">
+    <div class="custom-range hidden" id="stCustom">
+      <input type="date" id="stFrom" aria-label="開始日期" data-i18n-attr="aria-label:fromDate">
+      <span data-i18n="toWord">至</span>
+      <input type="date" id="stTo" aria-label="結束日期" data-i18n-attr="aria-label:toDate">
+    </div>
+    <div class="period-nav" id="stNav">
       <button class="btn icon-btn" id="stPrev" aria-label="上一段" data-i18n-attr="aria-label:prevPeriod">‹</button>
       <div class="lbl num" id="stLbl"></div>
       <button class="btn icon-btn" id="stNext" aria-label="下一段" data-i18n-attr="aria-label:nextPeriod">›</button>
@@ -291,6 +301,7 @@ input.invalid { border-color: var(--danger); outline: 2px solid var(--danger); o
     <div class="card">
       <div class="muted small" data-i18n="netHours">淨工時</div>
       <div class="big-total num" id="stTotal">0:00</div>
+      <div class="muted small hidden" id="stBarsTitle"></div>
       <div class="bars" id="stBars"></div>
     </div>
     <div class="card" style="margin-top:12px">
@@ -452,7 +463,7 @@ input.invalid { border-color: var(--danger); outline: 2px solid var(--danger); o
       live: '進行中', countsTo: '計入 {date}', overnight: '跨日',
       logSum: '{days} 日 · {count} 更 · 淨工時 {d}',
       logEmpty: '呢個月未有記錄<br><span class="small">可以撳「補打卡」手動加</span>',
-      thisWeekTag: '（本週）', hours: '{n} 小時',
+      thisWeekTag: '（本週）', hours: '{n} 小時', customLbl: '{a} 至 {b}（共 {n} 日）',
       allRecords: '全部記錄（{n} 更）', lastBackup: '上次備份：{when}', neverBackup: '仲未備份過',
       storageInfo: '共 {n} 更記錄 · 只儲存喺呢部裝置',
       fileAll: '打卡記錄_全部.csv', fileMonth: '打卡記錄_{m}.csv', fileBackup: '打卡備份_{d}.json', fileRaw: '打卡原始資料_{d}.json',
@@ -489,7 +500,7 @@ input.invalid { border-color: var(--danger); outline: 2px solid var(--danger); o
       live: 'In progress', countsTo: 'Counts to {date}', overnight: 'Overnight',
       logSum: v => plural(v.days, 'day', 'days') + ' · ' + plural(v.count, 'shift', 'shifts') + ' · net ' + v.d,
       logEmpty: 'No records this month<br><span class="small">Tap “Add shift” to add one manually</span>',
-      thisWeekTag: ' (this week)', hours: '{n} hrs',
+      thisWeekTag: ' (this week)', hours: '{n} hrs', customLbl: v => v.a + ' – ' + v.b + ' (' + plural(v.n, 'day', 'days') + ')',
       allRecords: v => 'All records (' + plural(v.n, 'shift', 'shifts') + ')', lastBackup: 'Last backup: {when}', neverBackup: 'Never backed up',
       storageInfo: v => plural(v.n, 'shift', 'shifts') + ' · stored on this device only',
       fileAll: 'punchclock_all.csv', fileMonth: 'punchclock_{m}.csv', fileBackup: 'punchclock_backup_{d}.json', fileRaw: 'punchclock_raw_{d}.json',
@@ -521,7 +532,7 @@ input.invalid { border-color: var(--danger); outline: 2px solid var(--danger); o
     notePh: 'Note (optional), saved with this punch',
     today: 'Today', thisWeek: 'This week', thisMonth: 'This month', todayRecords: 'Today’s records',
     records: 'Records', addShiftBtn: '＋ Add shift', prevMonth: 'Previous month', nextMonth: 'Next month',
-    stats: 'Stats', statsRange: 'Stats range', week: 'Week', month: 'Month', prevPeriod: 'Previous', nextPeriod: 'Next',
+    stats: 'Stats', statsRange: 'Stats range', week: 'Week', month: 'Month', custom: 'Custom', toWord: 'to', fromDate: 'Start date', toDate: 'End date', prevPeriod: 'Previous', nextPeriod: 'Next',
     netHours: 'Net hours', daysWorked: 'Days worked', avgNet: 'Average net per day', grossTotal: 'Total time (incl. breaks)',
     breakTotal: 'Total breaks', decimal: 'Decimal',
     settingsTitle: 'Export & settings', exportCsvTitle: 'Export CSV',
@@ -647,6 +658,11 @@ input.invalid { border-color: var(--danger); outline: 2px solid var(--danger); o
   function fmtDay(ms) {
     const d = new Date(ms);
     return lang === 'en' ? d.getDate() + ' ' + MON_EN[d.getMonth()] : (d.getMonth() + 1) + '月' + d.getDate() + '日';
+  }
+
+  // 「2026年9月29日」／「29 Sep 2026」
+  function fmtDayY(ms) {
+    return (lang === 'en' ? '' : new Date(ms).getFullYear() + '年') + fmtDay(ms) + (lang === 'en' ? ' ' + new Date(ms).getFullYear() : '');
   }
 
   // 「2026年9月」／「September 2026」
@@ -903,9 +919,29 @@ input.invalid { border-color: var(--danger); outline: 2px solid var(--danger); o
   // ---------- 渲染：統計 ----------
   let stRange = 'week';
   let stAnchor = Date.now();
+  // 自訂範圍：預設本月 1 號至今日（包埋結束嗰日）
+  $('stFrom').value = toDateInput(C.startOfMonth(Date.now()));
+  $('stTo').value = toDateInput(Date.now());
+  function dateFromInput(v) {
+    const [y, m, d] = v.split('-').map(Number);
+    return new Date(y, m - 1, d).getTime();
+  }
+  // 開始遲過結束：將另一邊拉埋去同一日
+  $('stFrom').addEventListener('change', () => {
+    if (!$('stFrom').value) return;
+    if ($('stTo').value && $('stFrom').value > $('stTo').value) $('stTo').value = $('stFrom').value;
+    render();
+  });
+  $('stTo').addEventListener('change', () => {
+    if (!$('stTo').value) return;
+    if ($('stFrom').value && $('stTo').value < $('stFrom').value) $('stFrom').value = $('stTo').value;
+    render();
+  });
   document.querySelectorAll('[data-range]').forEach(b => b.addEventListener('click', () => {
     stRange = b.dataset.range; stAnchor = Date.now();
     document.querySelectorAll('[data-range]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    $('stCustom').classList.toggle('hidden', stRange !== 'custom');
+    $('stNav').classList.toggle('hidden', stRange === 'custom');
     render();
   }));
   $('stPrev').onclick = () => { stAnchor = stRange === 'week' ? C.addDays(C.startOfWeek(stAnchor), -7) : C.addMonths(C.startOfMonth(stAnchor), -1); render(); };
@@ -920,12 +956,20 @@ input.invalid { border-color: var(--danger); outline: 2px solid var(--danger); o
       const md = x => lang === 'en' ? x.getDate() + '/' + (x.getMonth() + 1) : (x.getMonth() + 1) + '/' + x.getDate();
       label = md(a) + ' – ' + md(b);
       if (from === C.startOfWeek(now)) label += t('thisWeekTag');
-    } else {
+    } else if (stRange === 'month') {
       from = C.startOfMonth(stAnchor); to = C.addMonths(from, 1);
       nDays = Math.round((to - from) / C.DAY);
       label = fmtMonth(from);
+    } else {
+      // 有一格未揀好就用返預設
+      const fv = $('stFrom').value || toDateInput(C.startOfMonth(now));
+      const tv = $('stTo').value || toDateInput(now);
+      from = dateFromInput(fv < tv ? fv : tv);
+      const last = dateFromInput(fv < tv ? tv : fv);
+      to = C.addDays(last, 1);
+      nDays = Math.round((to - from) / C.DAY);
     }
-    $('stLbl').textContent = label;
+    $('stLbl').textContent = label || '';
     const sum = C.summarize(state.shifts, from, to, now);
     $('stTotal').textContent = C.fmtDur(sum.net);
     $('stDays').textContent = sum.days;
@@ -934,15 +978,43 @@ input.invalid { border-color: var(--danger); outline: 2px solid var(--danger); o
     $('stBreak').textContent = C.fmtDur(sum.brk);
     $('stDec').textContent = t('hours', { n: C.hoursDecimal(sum.net) });
 
+    if (stRange === 'custom') {
+      $('stBarsTitle').textContent = t('customLbl', { a: fmtDayY(from), b: fmtDayY(C.addDays(to, -1)), n: nDays });
+    }
+    $('stBarsTitle').classList.toggle('hidden', stRange !== 'custom');
+    // 自訂範圍超過 62 日：每條柱改做一個月，唔係柱會幼到睇唔到
+    if (stRange === 'custom' && nDays > 62) {
+      const cols = [];
+      for (let m = C.startOfMonth(from); m < to; m = C.addMonths(m, 1)) {
+        cols.push({ a: Math.max(m, from), b: Math.min(C.addMonths(m, 1), to), m });
+      }
+      const nets = cols.map(c => C.sumNet(state.shifts, c.a, c.b, now));
+      const maxM = Math.max(C.HOUR, ...nets);
+      const curM = C.startOfMonth(now);
+      const every = Math.ceil(cols.length / 12);
+      const multiYear = new Date(from).getFullYear() !== new Date(to - 1).getFullYear();
+      $('stBars').style.gap = cols.length > 24 ? '2px' : '4px';
+      $('stBars').innerHTML = cols.map((c, i) => {
+        const dt = new Date(c.m);
+        const h = Math.round(nets[i] / maxM * 100);
+        const lbl = (i % every === 0) ? (multiYear && (dt.getMonth() === 0 || i === 0) ? String(dt.getFullYear()).slice(2) + '/' : '') + (dt.getMonth() + 1) : '';
+        return '<div class="bar-col' + (c.m === curM ? ' today' : '') + '" title="' + fmtMonth(c.m) + ' ' + C.fmtDur(nets[i]) + '">' +
+          '<div class="bar' + (nets[i] ? '' : ' zero') + '" style="height:' + Math.max(h, 1) + '%"></div>' +
+          '<div class="bar-lbl">' + (lbl || '&nbsp;') + '</div></div>';
+      }).join('');
+      return;
+    }
     const days = C.dailyTotals(state.shifts, from, nDays, now);
     const max = Math.max(C.HOUR * 8, ...days.map(d => d.net));
     const todayKey = C.dayKey(now);
-    $('stBars').style.gap = stRange === 'week' ? '8px' : '2px';
+    const showVals = nDays <= 7;
+    const every = nDays <= 7 ? 1 : nDays <= 31 ? 5 : 10;
+    $('stBars').style.gap = nDays <= 7 ? '8px' : '2px';
     $('stBars').innerHTML = days.map((d, i) => {
       const dt = new Date(d.day);
       const h = Math.round(d.net / max * 100);
-      const lbl = stRange === 'week' ? (lang === 'en' ? WD_EN : WD)[dt.getDay()] : ((i === 0 || (i + 1) % 5 === 0) ? String(dt.getDate()) : '');
-      const val = stRange === 'week' && d.net ? C.fmtDur(d.net) : '';
+      const lbl = nDays <= 7 ? (lang === 'en' ? WD_EN : WD)[dt.getDay()] : ((i === 0 || (i + 1) % every === 0) ? String(dt.getDate()) : '');
+      const val = showVals && d.net ? C.fmtDur(d.net) : '';
       return '<div class="bar-col' + (C.dayKey(d.day) === todayKey ? ' today' : '') + '" title="' + fmtDay(d.day) + ' ' + C.fmtDur(d.net) + '">' +
         (val ? '<div class="bar-val num">' + val + '</div>' : '') +
         '<div class="bar' + (d.net ? '' : ' zero') + '" style="height:' + Math.max(h, 1) + '%"></div>' +

@@ -1,5 +1,5 @@
 // 打卡記錄 service worker：離線快取（改咗檔案就改 VERSION）
-const VERSION = 'punchclock-v17';
+const VERSION = 'punchclock-v18';
 const ASSETS = [
   './',
   './index.html',

@@ -208,16 +208,16 @@
   }
 
   // ---------- 糧期 ----------
-  const PAY_DAYS = 28;
+  const PAY_DAYS = 28; // 預設糧期日數
   const FRIDAY = 5;
 
   // 完結日 = 出糧日之前最近嗰個星期五（出糧日本身係星期五，就用再上一個）
-  // 開始日 = 連埋完結日向前數 28 日
-  function payPeriod(payday) {
+  // 開始日 = 連埋完結日向前數 days 日
+  function payPeriod(payday, days = PAY_DAYS) {
     const day = startOfDay(payday);
     const back = (new Date(day).getDay() - FRIDAY + 7) % 7 || 7;
     const end = addDays(day, -back);
-    return { start: addDays(end, 1 - PAY_DAYS), end };
+    return { start: addDays(end, 1 - days), end };
   }
 
   // ---------- 驗證（編輯/補打卡用） ----------

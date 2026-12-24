@@ -158,6 +158,10 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); ou
 .pay-title svg { width: 32px; fill: var(--pay-day); stroke: var(--pay-on-day); stroke-width: 4; stroke-linejoin: round; overflow: visible; }
 #payDate { -webkit-appearance: none; appearance: none; min-width: 0; min-height: 52px; font-size: 18px; font-weight: 600; text-align: center; }
 #payDate::-webkit-date-and-time-value { text-align: center; }
+.pay-len { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; gap: 8px; }
+.pay-len input { min-height: 52px; font-size: 18px; font-weight: 600; text-align: center; -webkit-appearance: none; appearance: none; -moz-appearance: textfield; }
+.pay-len input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.pay-len .btn { font-size: 22px; padding: 0; }
 .pay-range { display: grid; grid-template-columns: auto 1fr auto; align-items: center; margin-top: 6px; }
 .pay-range strong { display: block; font-size: clamp(25px, 7.8vw, 38px); line-height: 1.2; white-space: nowrap; }
 .pay-range > span { text-align: center; color: var(--muted); }
@@ -168,8 +172,9 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); ou
 .pay-days small { position: absolute; top: 5px; font-size: 11px; line-height: 1; }
 .pay-days small + b { margin-top: 13px; }
 .pay-days .work { background: var(--pay-work); color: var(--pay-on-work); }
-.pay-days .work:nth-child(7n+1) { border-radius: 23px 0 0 23px; }
+.pay-days .work:nth-child(7n+1), .pay-days .first { border-radius: 23px 0 0 23px; }
 .pay-days .work:nth-child(7n) { border-radius: 0 23px 23px 0; }
+.pay-days .first:nth-child(7n) { border-radius: 23px; }
 .pay-days .work.edge { background: radial-gradient(circle, var(--pay-edge) 21px, var(--pay-work) 22px); color: var(--pay-on-edge); }
 .pay-days .payday { background: var(--pay-day); color: var(--pay-on-day); border-radius: 23px; }
 .pay-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 14px 0; font-size: 14px; }
@@ -347,9 +352,19 @@ input.invalid { border-color: var(--danger); outline: 2px solid var(--danger); o
       <svg viewBox="0 0 100 70" aria-hidden="true"><path d="M10 60 4 20l24 18L50 6l22 32 24-18-6 40z"/><circle cx="4" cy="18" r="4"/><circle cx="50" cy="6" r="5"/><circle cx="96" cy="18" r="4"/></svg>
       <span data-i18n="payTitle">公主出糧日子</span>
     </h1>
-    <div class="card field">
-      <label for="payDate" data-i18n="payWhen">幾時出糧？</label>
-      <input type="date" id="payDate">
+    <div class="card">
+      <div class="field" style="margin-top:0">
+        <label for="payDate" data-i18n="payWhen">幾時出糧？</label>
+        <input type="date" id="payDate">
+      </div>
+      <div class="field">
+        <label for="payLen" data-i18n="payLen">糧期幾多日？</label>
+        <div class="pay-len">
+          <button class="btn" id="payLess" aria-label="減一日" data-i18n-attr="aria-label:payLess">−</button>
+          <input type="number" id="payLen" class="num" inputmode="numeric" min="1" max="62" step="1">
+          <button class="btn" id="payMore" aria-label="加一日" data-i18n-attr="aria-label:payMore">＋</button>
+        </div>
+      </div>
     </div>
     <div class="empty" id="payEmpty" data-i18n="payEmpty">揀返出糧日期，就會計到今期糧係幾多號至幾多號。</div>
     <div class="card" id="payResult" aria-live="polite" style="margin-top:12px">
@@ -361,9 +376,9 @@ input.invalid { border-color: var(--danger); outline: 2px solid var(--danger); o
       </div>
       <div class="pay-week" id="payWeek" aria-hidden="true"></div>
       <ol class="pay-days num" id="payDays"></ol>
-      <div class="pay-key"><span data-i18n="payKey">糧期 28 日</span><span id="payKeyDay"></span></div>
+      <div class="pay-key"><span id="payKeyLen"></span><span id="payKeyDay"></span></div>
       <button class="btn primary block" id="payCopy" data-i18n="payCopy">複製結果</button>
-      <p class="muted small" style="margin:12px 0 0" data-i18n="payRule">由出糧日之前最近嗰個星期五開始，連埋嗰日向前數 28 日。</p>
+      <p class="muted small" style="margin:12px 0 0" id="payRule"></p>
     </div>
   </section>
 
@@ -541,7 +556,7 @@ input.invalid { border-color: var(--danger); outline: 2px solid var(--danger); o
       movedEnd: '下班', movedBrk: v => v.n === 1 ? '休息' : v.n + ' 段休息', and: '同',
       moved: v => v.what + '日期已跟住一齊移' + (v.later ? '後 ' : '前 ') + v.n + ' 日',
       delAsk: '刪除呢更記錄？', del: '刪除', deleted: '已刪除', added: '已補打卡', saved: '已儲存',
-      payKeyDay: '{d}出糧', payText: '{p}出糧\n糧期：{a}至{b}，共 {n} 日',
+      payKeyDay: '{d}出糧', payKeyLen: '糧期 {n} 日', payRule: '由出糧日之前最近嗰個星期五開始，連埋嗰日向前數 {n} 日。', payText: '{p}出糧\n糧期：{a}至{b}，共 {n} 日',
       copied: '已複製', copyFail: '複製唔到，請長按日期自行複製',
     },
     en: {
@@ -582,7 +597,9 @@ input.invalid { border-color: var(--danger); outline: 2px solid var(--danger); o
       movedEnd: 'end', movedBrk: v => v.n === 1 ? 'break' : v.n + ' breaks', and: ' and ',
       moved: v => 'Also moved ' + v.what + ' ' + plural(v.n, 'day', 'days') + (v.later ? ' later' : ' earlier'),
       delAsk: 'Delete this shift?', del: 'Delete', deleted: 'Deleted', added: 'Shift added', saved: 'Saved',
-      payKeyDay: 'Payday {d}', payText: 'Payday: {p}\nPay period: {a} to {b} ({n} days)',
+      payKeyDay: 'Payday {d}', payKeyLen: '{n}-day pay period',
+      payRule: v => 'Ends on the last Friday before payday' + (v.n === 1 ? '.' : ' and covers the ' + v.n + ' days up to and including that Friday.'),
+      payText: v => 'Payday: ' + v.p + '\nPay period: ' + v.a + ' to ' + v.b + ' (' + plural(v.n, 'day', 'days') + ')',
       copied: 'Copied', copyFail: 'Couldn’t copy. Press and hold the dates to copy them yourself',
     },
   };
@@ -610,8 +627,7 @@ input.invalid { border-color: var(--danger); outline: 2px solid var(--danger); o
     appearance: 'Appearance', theme: 'Theme', themeAuto: 'System', themeLight: 'Light', themeDark: 'Dark',
     danger: 'Danger zone', dangerDesc: 'Delete all records. This can’t be undone.', wipeBtn: 'Delete all records',
     payTitle: 'Princess payday', payWhen: 'When is payday?', payEmpty: 'Pick a payday to see which dates it covers.',
-    payPeriod: 'This pay covers', payKey: '28-day pay period', payCopy: 'Copy result',
-    payRule: 'Ends on the last Friday before payday and covers the 28 days up to and including that Friday.',
+    payPeriod: 'This pay covers', payLen: 'How many days in the pay period?', payLess: 'One day fewer', payMore: 'One day more', payCopy: 'Copy result',
     tabPay: 'Payday', tabPunch: 'Punch', tabLog: 'Records', tabStats: 'Stats', tabExport: 'Export',
     cancel: 'Cancel', noFuture: 'Times can’t be in the future', start: 'Clock in', end: 'Clock out',
     endBlank: '(leave blank if still working)', breaks: 'Breaks', addBreak: '＋ Add break', note: 'Note', delete: 'Delete', save: 'Save',
@@ -1104,20 +1120,43 @@ input.invalid { border-color: var(--danger); outline: 2px solid var(--danger); o
     return ms != null && toDateInput(ms) === v ? ms : null;
   }
 
+  // 糧期日數：打緊字或者超出範圍時，繼續用上一個有效數字
+  const PAY_LEN_KEY = KEY + '.payDays';
+  const PAY_LEN_MAX = Number($('payLen').max);
+  const validLen = n => Number.isInteger(n) && n >= 1 && n <= PAY_LEN_MAX;
+  let payLen = C.PAY_DAYS;
+  try {
+    const n = Number(localStorage.getItem(PAY_LEN_KEY));
+    if (validLen(n)) payLen = n;
+  } catch (e) {}
+  function setPayLen(n) {
+    if (!validLen(n)) return;
+    payLen = n;
+    try { localStorage.setItem(PAY_LEN_KEY, String(n)); } catch (e) {}
+    render();
+  }
+  $('payLen').addEventListener('input', () => setPayLen(Number($('payLen').value)));
+  $('payLen').addEventListener('change', () => { $('payLen').value = payLen; });
+  $('payLess').onclick = () => { setPayLen(payLen - 1); $('payLen').value = payLen; };
+  $('payMore').onclick = () => { setPayLen(payLen + 1); $('payLen').value = payLen; };
+  $('payLen').value = payLen;
+
   function payCellHTML(day, i, payday) {
     const d = new Date(day);
-    const cls = i < C.PAY_DAYS ? 'work' + (i === 0 || i === C.PAY_DAYS - 1 ? ' edge' : '') : day === payday ? 'payday' : '';
+    const cls = i < payLen ? 'work' + (i === 0 ? ' first' : '') + (i === 0 || i === payLen - 1 ? ' edge' : '') : day === payday ? 'payday' : '';
     const month = i === 0 || d.getDate() === 1 ? '<small>' + (lang === 'en' ? MON_EN[d.getMonth()] : (d.getMonth() + 1) + '月') + '</small>' : '';
     const aria = day === payday ? ' aria-label="' + t('payKeyDay', { d: fmtDay(day) }) + '"' : '';
     return '<li class="' + cls + '"' + aria + '>' + month + '<b>' + d.getDate() + '</b></li>';
   }
 
   function renderPay() {
+    $('payLess').disabled = payLen <= 1;
+    $('payMore').disabled = payLen >= PAY_LEN_MAX;
     const payday = readPayday();
     $('payResult').classList.toggle('hidden', payday == null);
     $('payEmpty').classList.toggle('hidden', payday != null);
     if (payday == null) return;
-    const { start, end } = C.payPeriod(payday);
+    const { start, end } = C.payPeriod(payday, payLen);
     const names = lang === 'en' ? WD_EN : WD;
     const yearDay = ms => {
       const d = new Date(ms);
@@ -1128,16 +1167,19 @@ input.invalid { border-color: var(--danger); outline: 2px solid var(--danger); o
     $('payEnd').textContent = fmtDay(end);
     $('payEndDay').textContent = yearDay(end);
     $('payKeyDay').textContent = t('payKeyDay', { d: fmtDate(payday) });
-    // 4 個星期糧期，再加出糧嗰個星期，永遠啱啱好 5 行，由星期六排起
-    const days = Array.from({ length: C.PAY_DAYS + 7 }, (_, i) => C.addDays(start, i));
-    $('payWeek').innerHTML = days.slice(0, 7).map(d => '<span>' + names[new Date(d).getDay()] + '</span>').join('');
-    $('payDays').innerHTML = days.map((d, i) => payCellHTML(d, i, payday)).join('');
+    $('payKeyLen').textContent = t('payKeyLen', { n: payLen });
+    $('payRule').textContent = t('payRule', { n: payLen });
+    // 糧期一定喺星期五完，所以每行由星期六排起；第一行唔夠 7 日就留空格，最尾一行係出糧嗰個星期
+    const days = Array.from({ length: payLen + 7 }, (_, i) => C.addDays(start, i));
+    const blanks = '<li aria-hidden="true"></li>'.repeat((7 - payLen % 7) % 7);
+    $('payWeek').innerHTML = days.slice(-7).map(d => '<span>' + names[new Date(d).getDay()] + '</span>').join('');
+    $('payDays').innerHTML = blanks + days.map((d, i) => payCellHTML(d, i, payday)).join('');
   }
 
   $('payCopy').onclick = async () => {
     const payday = readPayday();
-    const { start, end } = C.payPeriod(payday);
-    const text = t('payText', { p: fmtDate(payday, true), a: fmtDate(start, true), b: fmtDate(end, true), n: C.PAY_DAYS });
+    const { start, end } = C.payPeriod(payday, payLen);
+    const text = t('payText', { p: fmtDate(payday, true), a: fmtDate(start, true), b: fmtDate(end, true), n: payLen });
     try { await navigator.clipboard.writeText(text); toast(t('copied')); } catch (e) { toast(t('copyFail')); }
   };
 
